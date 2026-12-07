@@ -7,6 +7,34 @@ test("the installed Editor renders a writable Document", async ({ page }) => {
   await expect(editor.locator("p")).toHaveText("First paragraph")
 })
 
+test("keyboard focus is fully visible in a full-width host", async ({
+  page,
+}) => {
+  await page.goto("/")
+  const editor = page.getByRole("textbox", { name: "Document" })
+  await expect(editor).toBeVisible()
+  await page.keyboard.press("Tab")
+  await expect(editor).toBeFocused()
+  await expect(editor).toHaveCSS("outline-style", "solid")
+  const ring = await editor.evaluate((element) => {
+    const box = element.getBoundingClientRect()
+    const host = element.closest("main")!.getBoundingClientRect()
+    const style = getComputedStyle(element)
+    const width = parseFloat(style.outlineWidth)
+    const extent = width + parseFloat(style.outlineOffset)
+    return {
+      width,
+      inside:
+        box.left - extent >= host.left &&
+        box.top - extent >= host.top &&
+        box.right + extent <= host.right &&
+        box.bottom + extent <= host.bottom,
+    }
+  })
+  expect(ring.width).toBeGreaterThan(0)
+  expect(ring.inside).toBe(true)
+})
+
 test("a writer can choose Heading at the caret on an empty line", async ({
   page,
 }) => {
@@ -82,6 +110,53 @@ for (const preference of ["no-preference", "reduce"] as const) {
   })
 }
 
+for (const popover of ["native", "fallback"]) {
+  test(`the ${popover} Slash menu keeps the section theme outside a clipped host`, async ({
+    page,
+  }) => {
+    if (popover === "fallback") {
+      await page.addInitScript(() => {
+        Reflect.deleteProperty(HTMLElement.prototype, "showPopover")
+      })
+    }
+    await page.goto("/")
+    if (popover === "fallback") {
+      // Chromium still has a UA rule that hides elements with a popover attribute.
+      await page.addStyleTag({
+        content: "[popover]:not([hidden]) { display: block; }",
+      })
+    }
+    await page.addStyleTag({
+      content: `
+        main {
+          margin: 4rem; height: 2rem; width: 20rem; overflow: hidden;
+          transform: translateX(1px); font-family: Georgia, serif;
+          --popover: #f0f5ff; --popover-foreground: #182432;
+          --accent: #dae9ff; --accent-foreground: #12304f;
+          --border: #879aad; --ring: #1b416a;
+        }`,
+    })
+    const editor = page.getByRole("textbox", { name: "Document" })
+    await editor.focus()
+    await page.keyboard.type("/")
+    await page.keyboard.press("ArrowDown")
+    const menu = page.getByRole("listbox")
+    const heading = menu.getByRole("option", { name: "Heading" })
+    await expect(menu).toHaveCSS("font-family", "Georgia, serif")
+    await expect(menu).toHaveCSS("background-color", "rgb(240, 245, 255)")
+    await expect(menu).toHaveCSS("color", "rgb(24, 36, 50)")
+    await expect(menu).toHaveCSS("border-top-color", "rgb(135, 154, 173)")
+    await expect(heading).toHaveCSS("background-color", "rgb(218, 233, 255)")
+    await expect(heading).toHaveCSS("color", "rgb(18, 48, 79)")
+    await expect(heading).toHaveCSS("outline-color", "rgb(27, 65, 106)")
+    await heading.click()
+    await page.keyboard.type("Chosen outside the host")
+    await expect(editor.getByRole("heading")).toHaveText(
+      "Chosen outside the host",
+    )
+  })
+}
+
 for (const theme of ["light", "dark"] as const) {
   test(`the Document and Slash menu follow the ${theme} host theme`, async ({
     page,
@@ -124,27 +199,40 @@ for (const theme of ["light", "dark"] as const) {
     )
     await page.keyboard.press("Enter")
     await page.keyboard.type("Summary")
+    await page.keyboard.press("Enter")
+    await page.keyboard.type(
+      "The trail follows the river past the footbridge and through a grove of trees before climbing toward the ridge.",
+    )
+    await page.keyboard.press("Enter")
+    await page.keyboard.type("Bring a map for the return trip.")
     const heading = editor.getByRole("heading")
-    const paragraph = editor.locator("p")
     await expect(heading).toHaveCSS("font-family", "Georgia, serif")
-    const rhythm = await paragraph.evaluate((p) => {
-      const paragraph = getComputedStyle(p)
-      const heading = getComputedStyle(p.nextElementSibling!)
+    const rhythm = await heading.evaluate((h) => {
+      const before = h.previousElementSibling!.getBoundingClientRect()
+      const body = h.nextElementSibling!
+      const after = body.getBoundingClientRect()
+      const following = body.nextElementSibling!.getBoundingClientRect()
+      const box = h.getBoundingClientRect()
+      const paragraph = getComputedStyle(body)
+      const heading = getComputedStyle(h)
+      const lineHeight = parseFloat(paragraph.lineHeight)
       return {
         paragraphSize: parseFloat(paragraph.fontSize),
         headingSize: parseFloat(heading.fontSize),
         paragraphWeight: Number(paragraph.fontWeight),
         headingWeight: Number(heading.fontWeight),
-        paragraphGap: parseFloat(paragraph.marginBottom),
-        lineGap:
-          parseFloat(paragraph.lineHeight) - parseFloat(paragraph.fontSize),
-        headingBefore: parseFloat(heading.marginTop),
-        headingAfter: parseFloat(heading.marginBottom),
+        wrapped: after.height > lineHeight,
+        paragraphGap: following.top - after.bottom,
+        lineGap: lineHeight - parseFloat(paragraph.fontSize),
+        headingBefore: box.top - before.bottom,
+        headingAfter: after.top - box.bottom,
       }
     })
     expect(rhythm.headingSize).toBeGreaterThan(rhythm.paragraphSize)
     expect(rhythm.headingWeight).toBeGreaterThan(rhythm.paragraphWeight)
+    expect(rhythm.wrapped).toBe(true)
     expect(rhythm.paragraphGap).toBeGreaterThan(rhythm.lineGap)
+    expect(rhythm.headingAfter).toBeGreaterThan(0)
     expect(rhythm.headingBefore).toBeGreaterThan(rhythm.headingAfter)
     expect((await editor.boundingBox())!.width).toBeLessThanOrEqual(31 * 16)
   })

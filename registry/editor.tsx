@@ -3,6 +3,7 @@
 import { useAnimate } from "motion/react-mini"
 import { useMemo } from "react"
 import type {
+  ChainedCommands,
   Editor as TiptapEditor,
   EditorEvents,
   JSONContent,
@@ -24,9 +25,13 @@ import {
   TriggerMenuStatus,
 } from "@ui-sdk/react/trigger-menu"
 
-const commands = ["Paragraph", "Heading"]
+const commands = new Map<string, (chain: ChainedCommands) => ChainedCommands>([
+  ["Paragraph", (chain) => chain.setParagraph()],
+  ["Heading", (chain) => chain.setHeading({ level: 1 })],
+])
+const commandLabels = [...commands.keys()]
 const triggers: TriggerDefinition[] = [
-  { char: "/", boundary: "line", maxLength: 0, items: commands },
+  { char: "/", boundary: "line", maxLength: 0, items: commandLabels },
 ]
 
 function slashMenuAdapter(editor: TiptapEditor): TextEditorAdapter {
@@ -109,8 +114,8 @@ export function Editor({ initialDocument, onDocumentChange }: EditorProps) {
         event.key === "Escape" && menu.close({ reason: "escape-key", event }),
       attributes: {
         class: [
-          "min-h-12 rounded-sm text-foreground leading-relaxed",
-          "focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring",
+          "min-h-12 rounded-sm p-2 text-foreground leading-relaxed",
+          "focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
           "[&_p]:mb-3 [&_h1]:mt-6 [&_h1]:mb-2 [&_h1]:text-3xl [&_h1]:font-semibold [&_h1]:leading-tight",
           "[&>:first-child]:mt-0 [&>:last-child]:mb-0",
         ].join(" "),
@@ -135,6 +140,22 @@ export function Editor({ initialDocument, onDocumentChange }: EditorProps) {
       onOpenChange={(open) => {
         const element = popup.current
         if (!element) return
+        // UI SDK portals to the body on browsers without native popovers.
+        if (open && editor && typeof element.showPopover !== "function") {
+          const theme = getComputedStyle(editor.view.dom)
+          element.style.fontFamily = theme.fontFamily
+          for (const token of [
+            "--popover",
+            "--popover-foreground",
+            "--accent",
+            "--accent-foreground",
+            "--border",
+            "--ring",
+            "--radius",
+          ]) {
+            element.style.setProperty(token, theme.getPropertyValue(token))
+          }
+        }
         if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
           element.style.opacity = open ? "1" : "0"
           return
@@ -144,15 +165,12 @@ export function Editor({ initialDocument, onDocumentChange }: EditorProps) {
           : [Number(getComputedStyle(element).opacity), 0]
         void animate(element, { opacity }, { duration: 0.14, ease: "easeOut" })
       }}
-      onSelect={(command, details) => {
-        if (!editor) return
+      onSelect={(label, details) => {
+        const apply = commands.get(label)
+        if (!editor || !apply) return
         details.preventDefault()
-        const chain = editor
-          .chain()
-          .deleteRange({ from: details.match.start, to: details.match.end })
-        if (command === "Heading") chain.setHeading({ level: 1 })
-        else chain.setParagraph()
-        chain.run()
+        const { start, end } = details.match
+        apply(editor.chain().deleteRange({ from: start, to: end })).run()
       }}
     >
       <EditorContent editor={editor} />
@@ -162,13 +180,13 @@ export function Editor({ initialDocument, onDocumentChange }: EditorProps) {
           aria-label="Slash menu"
           className="min-w-40 rounded-md border border-border bg-popover p-1 text-sm text-popover-foreground shadow-md"
         >
-          {commands.map((command) => (
+          {commandLabels.map((label) => (
             <TriggerMenuItem
-              key={command}
-              value={command}
+              key={label}
+              value={label}
               className="cursor-default rounded-sm px-2 py-1.5 data-[highlighted]:bg-accent data-[highlighted]:text-accent-foreground data-[highlighted]:outline-1 data-[highlighted]:-outline-offset-1 data-[highlighted]:outline-ring"
             >
-              {command}
+              {label}
             </TriggerMenuItem>
           ))}
         </TriggerMenuList>

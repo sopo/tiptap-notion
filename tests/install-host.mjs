@@ -10,7 +10,8 @@ const run = (command, args, cwd = process.cwd()) =>
   execFileSync(command, args, { cwd, stdio: "inherit" })
 
 try {
-  run(bin("shadcn"), ["build", "--output", join(scratch, "r")])
+  const remoteItem = process.env.EDITOR_REGISTRY_ITEM
+  if (!remoteItem) run(bin("shadcn"), ["build", "--output", join(scratch, "r")])
   run(
     bin("shadcn"),
     [
@@ -28,7 +29,11 @@ try {
     ],
     scratch,
   )
-  run(bin("shadcn"), ["add", join(scratch, "r/editor.json"), "--yes"], host)
+  run(
+    bin("shadcn"),
+    ["add", remoteItem || join(scratch, "r/editor.json"), "--yes"],
+    host,
+  )
   copyFileSync("tests/App.tsx", join(host, "src/App.tsx"))
   run("npm", ["run", "build"], host)
   process.env.EDITOR_HOST = host
