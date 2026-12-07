@@ -1,0 +1,31 @@
+{
+  "$schema": "https://ui.shadcn.com/schema/registry.json",
+  "name": "tiptap-notion",
+  "homepage": "https://github.com/sopo/tiptap-notion",
+  "items": [
+    {
+      "name": "editor",
+      "type": "registry:ui",
+      "title": "Editor",
+      "description": "A rich-text editor for UI SDK host apps.",
+      "dependencies": [
+        "@tiptap/core@3.35.2",
+        "@tiptap/react@3.35.2",
+        "@tiptap/pm@3.35.2",
+        "@tiptap/extension-document@3.35.2",
+        "@tiptap/extension-paragraph@3.35.2",
+        "@tiptap/extension-text@3.35.2",
+        "@tiptap/extension-heading@3.35.2",
+        "@ui-sdk/react@^0.1.0-beta.24",
+        "@ui-sdk/core@^0.1.0-beta.24",
+        "motion@^15.0.1"
+      ],
+      "files": [
+        {
+          "path": "registry/editor.tsx",
+          "type": "registry:ui"
+        }
+      ]
+    }
+  ]
+}
