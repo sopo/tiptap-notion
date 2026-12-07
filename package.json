@@ -4,6 +4,7 @@
   "type": "module",
   "scripts": {
     "build": "shadcn build",
+    "preview:editor": "node tests/install-host.mjs --preview",
     "test": "node tests/install-host.mjs"
   },
   "devDependencies": {
