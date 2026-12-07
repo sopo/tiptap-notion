@@ -1,0 +1,13 @@
+{
+  "name": "tiptap-notion-registry",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "shadcn build",
+    "test": "node tests/install-host.mjs"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.2",
+    "shadcn": "4.24.1"
+  }
+}
