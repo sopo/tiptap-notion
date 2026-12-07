@@ -157,6 +157,32 @@ for (const popover of ["native", "fallback"]) {
   })
 }
 
+test("the dark Slash menu keeps its rounded corners against the host background", async ({
+  page,
+}) => {
+  await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" })
+  await page.goto("/")
+  const editor = page.getByRole("textbox", { name: "Document" })
+  await editor.focus()
+  await page.keyboard.type("/")
+  const menu = await page.getByRole("listbox").screenshot()
+  const corners = await page.evaluate(async (png) => {
+    const image = new Image()
+    image.src = `data:image/png;base64,${png}`
+    await image.decode()
+    const canvas = new OffscreenCanvas(image.width, image.height)
+    const context = canvas.getContext("2d")!
+    context.drawImage(image, 0, 0)
+    // Sample the bottom corners over the dark host, below the editor's focus ring.
+    return [0, image.width - 1].map((x) =>
+      Math.max(
+        ...context.getImageData(x, image.height - 1, 1, 1).data.slice(0, 3),
+      ),
+    )
+  }, menu.toString("base64"))
+  expect(Math.max(...corners)).toBeLessThan(128)
+})
+
 for (const theme of ["light", "dark"] as const) {
   test(`the Document and Slash menu follow the ${theme} host theme`, async ({
     page,

@@ -175,7 +175,13 @@ export function Editor({ initialDocument, onDocumentChange }: EditorProps) {
     >
       <EditorContent editor={editor} />
       <TriggerMenuStatus className="sr-only" />
-      <TriggerMenuContent keepMounted ref={popup} align="start" sideOffset={4}>
+      <TriggerMenuContent
+        keepMounted
+        ref={popup}
+        align="start"
+        sideOffset={4}
+        className="overflow-visible bg-transparent"
+      >
         <TriggerMenuList
           aria-label="Slash menu"
           className="min-w-40 rounded-md border border-border bg-popover p-1 text-sm text-popover-foreground shadow-md"
